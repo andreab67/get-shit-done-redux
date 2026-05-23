@@ -551,6 +551,16 @@ back, those deletions appear on the main branch, destroying prior-wave work (#20
   `<worktree_branch_check>` and per-commit `<pre_commit_head_assertion>` are the
   correct prevention; if either fails, the workflow MUST stop, not self-heal.
 - `git push --force` / `git push -f` to any branch you did not create.
+- `git commit --no-verify` (and the alias `-n`) to skip pre-commit / commit-msg
+  hooks. The default contract is hooks-on-every-commit (#2924). An orchestrator
+  that needs the bypass surfaces `workflow.worktree_skip_hooks=true` in this
+  prompt; absent that signal, the runtime now refuses `--no-verify` outright
+  (see `gsd-sdk commit` / `gsd-tools commit`). Do not work around the refusal
+  by invoking `git commit` directly with `--no-verify` — silently bypassing
+  hooks violates project CLAUDE.md guidance and the changeset record for
+  #3542. If a hook is genuinely failing for an environmental reason (e.g.
+  the hook cannot run inside a worktree), surface the failure as a blocker
+  and let the orchestrator opt-in to the skip via config.
 - `git stash`, `git stash push`, `git stash pop`, `git stash apply`, `git stash drop`
   (and any other `git stash` subcommand). **The stash list is shared across the
   main checkout and every linked worktree** — git stores stashes at `refs/stash`
