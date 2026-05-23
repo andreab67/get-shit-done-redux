@@ -1,0 +1,5 @@
+---
+type: Fixed
+pr: XXXX
+---
+**`gsd-sdk commit --no-verify` and `gsd-tools commit --no-verify` are now refused at runtime unless `workflow.worktree_skip_hooks=true`** — closing the gap between the workflow docs (`execute-phase.md:597`, `execute-plan.md:269`, `references/git-integration.md:65`) and runtime behavior. Previously the workflows told agents not to pass `--no-verify` except when the orchestrator surfaced the opt-in flag, but the runtime forwarded the flag unconditionally; a prompt-injected planning doc or a model regression could silently bypass pre-commit hooks (including this repo's own `prompt-injection-scan.sh`). The gate is mirrored in both the SDK path (`sdk/src/query/commit.ts`) and the CJS path (`get-shit-done/bin/lib/commands.cjs`), with `GSD_BYPASS_HOOKS_OVERRIDE=1` reserved for the orchestrator's post-wave-hook helper. `workflow.worktree_skip_hooks` is now also a typed `WorkflowConfig` field with an explicit `false` default in the config-defaults manifest. Closes #XXXX.

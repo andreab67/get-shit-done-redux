@@ -64,6 +64,16 @@ export interface WorkflowConfig {
    * verify-phase (validation gate, non-blocking). Set false to disable both.
    */
   context_coverage_gate: boolean;
+  /**
+   * Issue #XXXX (security). Opt-in switch that allows `gsd-sdk commit --no-verify`
+   * (and the CJS `gsd-tools commit --no-verify`) to forward the flag to git.
+   * Default `false` — `--no-verify` is rejected with a non-zero exit at runtime.
+   * Set `true` for projects whose pre-commit hooks cannot run in agent worktrees
+   * (post-wave hook validation runs against the merged result instead, per
+   * `get-shit-done/workflows/execute-phase.md:729`). The workflows reference this
+   * key today; this field makes the gate enforceable rather than purely advisory.
+   */
+  worktree_skip_hooks?: boolean;
 }
 
 export interface HooksConfig {

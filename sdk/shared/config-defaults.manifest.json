@@ -53,7 +53,8 @@
     "post_planning_gaps": true,
     "security_enforcement": true,
     "security_asvs_level": 1,
-    "security_block_on": "high"
+    "security_block_on": "high",
+    "worktree_skip_hooks": false
   },
   "planning": {
     "commit_docs": true,

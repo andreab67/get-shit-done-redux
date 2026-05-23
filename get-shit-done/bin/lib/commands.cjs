@@ -265,6 +265,30 @@ function cmdCommit(cwd, message, files, raw, amend, noVerify) {
 
   const config = loadConfig(cwd);
 
+  // #GSD-SEC-003 — refuse --no-verify unless workflow.worktree_skip_hooks is
+  // explicitly enabled (or the orchestrator override env var is set). The
+  // workflow prompts already tell agents not to pass --no-verify; this is
+  // the runtime backstop so a prompt-injected planning doc or a model
+  // regression can no longer bypass pre-commit hooks silently.
+  if (noVerify) {
+    const envOverride = process.env.GSD_BYPASS_HOOKS_OVERRIDE === '1';
+    if (!config.worktree_skip_hooks && !envOverride) {
+      const result = {
+        committed: false,
+        skipped: false,
+        hash: null,
+        reason: 'no_verify_refused',
+        error:
+          '--no-verify refused: workflow.worktree_skip_hooks is not enabled. ' +
+          'Either fix the failing pre-commit hook, set workflow.worktree_skip_hooks=true ' +
+          'in .planning/config.json, or set GSD_BYPASS_HOOKS_OVERRIDE=1 for a one-off ' +
+          'orchestrator-driven run.',
+      };
+      output(result, raw, 'no_verify_refused');
+      return;
+    }
+  }
+
   // Check commit_docs config
   // `skipped: true` is explicit so agent prompts can match on a first-class
   // success signal rather than inferring "skip" from "committed is missing"

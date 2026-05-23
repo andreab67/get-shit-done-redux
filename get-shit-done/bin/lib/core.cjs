@@ -253,6 +253,9 @@ const CONFIG_DEFAULTS = {
   security_asvs_level: CANONICAL_CONFIG_DEFAULTS.workflow.security_asvs_level,
   security_block_on: CANONICAL_CONFIG_DEFAULTS.workflow.security_block_on,
   post_planning_gaps: CANONICAL_CONFIG_DEFAULTS.workflow.post_planning_gaps,
+  // #GSD-SEC-003 — opt-in switch read by cmdCommit to allow `--no-verify`
+  // forwarding to git. Default false: refuse the flag unless explicitly enabled.
+  worktree_skip_hooks: CANONICAL_CONFIG_DEFAULTS.workflow.worktree_skip_hooks ?? false,
 };
 
 /**
@@ -469,6 +472,10 @@ function loadConfig(cwd, options = {}) {
       mvp_mode: get('mvp_mode', { section: 'workflow', field: 'mvp_mode' }) ?? false,
       text_mode: get('text_mode', { section: 'workflow', field: 'text_mode' }) ?? defaults.text_mode,
       auto_advance: get('auto_advance', { section: 'workflow', field: 'auto_advance' }) ?? false,
+      // #GSD-SEC-003 — surfaced flat so `cmdCommit` can refuse --no-verify
+      // unless this opt-in is true. Mirror of the SDK-side gate in
+      // sdk/src/query/commit.ts.
+      worktree_skip_hooks: get('worktree_skip_hooks', { section: 'workflow', field: 'worktree_skip_hooks' }) ?? defaults.worktree_skip_hooks,
       _auto_chain_active: get('_auto_chain_active', { section: 'workflow', field: '_auto_chain_active' }) ?? false,
       mode: get('mode') ?? 'interactive',
       sub_repos: get('sub_repos', { section: 'planning', field: 'sub_repos' }) ?? defaults.sub_repos,

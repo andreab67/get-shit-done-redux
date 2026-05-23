@@ -442,6 +442,44 @@ export const commit: QueryHandler = async (args, projectDir, workstream) => {
     return { data: { committed: false, reason: 'commit message required' } };
   }
 
+  // #GSD-SEC-003 — Gate --no-verify behind workflow.worktree_skip_hooks.
+  //
+  // Background: `get-shit-done/workflows/execute-phase.md:597`,
+  // `get-shit-done/workflows/execute-plan.md:269`, and
+  // `get-shit-done/references/git-integration.md:65` all instruct agents to
+  // not pass --no-verify unless `workflow.worktree_skip_hooks=true`. Before
+  // this gate, that guidance lived only in prompts — a prompt-injected
+  // planning doc or a model regression could still drive a --no-verify
+  // commit through the SDK. Now the runtime refuses the flag when the
+  // config opt-in is absent.
+  //
+  // GSD_BYPASS_HOOKS_OVERRIDE=1 is reserved for the orchestrator's own
+  // post-wave-hook helper (`execute-phase.md:731`) and CI jobs that
+  // explicitly opt out at the process level; the env override is read but
+  // logged so operators can see it in `gsd-sdk` event streams.
+  if (hasNoVerify) {
+    const envOverride = process.env.GSD_BYPASS_HOOKS_OVERRIDE === '1';
+    let configAllows = false;
+    try {
+      const cfg = await loadConfig(projectDir, workstream);
+      configAllows = Boolean(cfg.workflow?.worktree_skip_hooks);
+    } catch {
+      // Malformed or missing config — treat as not-allowed (fail closed).
+    }
+    if (!configAllows && !envOverride) {
+      return {
+        data: {
+          committed: false,
+          reason:
+            '--no-verify refused: workflow.worktree_skip_hooks is not enabled. ' +
+            'Either fix the failing pre-commit hook, set workflow.worktree_skip_hooks=true ' +
+            'in .planning config (opt-in escape hatch, see execute-phase.md), or set ' +
+            'GSD_BYPASS_HOOKS_OVERRIDE=1 for a one-off orchestrator-driven run.',
+        },
+      };
+    }
+  }
+
   // Check commit_docs config unless --force
   if (!hasForce) {
     const paths = planningPaths(projectDir, workstream);

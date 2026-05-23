@@ -153,6 +153,55 @@ describe('commit', () => {
     expect(files).toContain('STATE.md');
     expect(files).not.toContain('ROADMAP.md');
   });
+
+  // ── #GSD-SEC-003 — --no-verify runtime gate ────────────────────────────
+  // Workflows tell agents not to pass --no-verify unless
+  // workflow.worktree_skip_hooks=true. Before this gate, that was a
+  // prompt-level convention only — the SDK forwarded the flag to git
+  // unconditionally. Now the runtime refuses the flag when the opt-in
+  // config is absent.
+
+  it('refuses --no-verify when workflow.worktree_skip_hooks is not enabled', async () => {
+    const { commit } = await import('./commit.js');
+    await writeFile(
+      join(tmpDir, '.planning', 'config.json'),
+      JSON.stringify({ commit_docs: true }),
+    );
+    await writeFile(join(tmpDir, '.planning', 'STATE.md'), '# State\n');
+    const result = await commit(['docs: state', '--no-verify'], tmpDir);
+    expect((result.data as { committed: boolean }).committed).toBe(false);
+    expect((result.data as { reason: string }).reason).toContain('--no-verify refused');
+    expect((result.data as { reason: string }).reason).toContain('worktree_skip_hooks');
+  });
+
+  it('allows --no-verify when workflow.worktree_skip_hooks is true', async () => {
+    const { commit } = await import('./commit.js');
+    await writeFile(
+      join(tmpDir, '.planning', 'config.json'),
+      JSON.stringify({ commit_docs: true, workflow: { worktree_skip_hooks: true } }),
+    );
+    await writeFile(join(tmpDir, '.planning', 'STATE.md'), '# State\n');
+    const result = await commit(['docs: state', '--no-verify'], tmpDir);
+    expect((result.data as { committed: boolean }).committed).toBe(true);
+  });
+
+  it('allows --no-verify when GSD_BYPASS_HOOKS_OVERRIDE=1', async () => {
+    const { commit } = await import('./commit.js');
+    await writeFile(
+      join(tmpDir, '.planning', 'config.json'),
+      JSON.stringify({ commit_docs: true }),
+    );
+    await writeFile(join(tmpDir, '.planning', 'STATE.md'), '# State\n');
+    const prev = process.env.GSD_BYPASS_HOOKS_OVERRIDE;
+    process.env.GSD_BYPASS_HOOKS_OVERRIDE = '1';
+    try {
+      const result = await commit(['docs: state', '--no-verify'], tmpDir);
+      expect((result.data as { committed: boolean }).committed).toBe(true);
+    } finally {
+      if (prev === undefined) delete process.env.GSD_BYPASS_HOOKS_OVERRIDE;
+      else process.env.GSD_BYPASS_HOOKS_OVERRIDE = prev;
+    }
+  });
 });
 
 // ─── checkCommit ───────────────────────────────────────────────────────────
