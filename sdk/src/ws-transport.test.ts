@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { WebSocket } from 'ws';
-import { WSTransport } from './ws-transport.js';
+import { WSTransport, DEFAULT_WS_HOST } from './ws-transport.js';
 import { GSDEventType, type GSDEvent, type GSDEventBase } from './types.js';
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -157,5 +157,33 @@ describe('WSTransport', () => {
 
     client1.close();
     client2.close();
+  });
+
+  // ── #GSD-SEC-002 — default-host (loopback) regression tests ───────────────
+  // Prior behavior: `new WebSocketServer({ port })` with no host defaulted
+  // to `::` (all interfaces, dual-stack), exposing the unauthenticated event
+  // stream on every reachable interface. Default is now `127.0.0.1`.
+
+  it('defaults to loopback host (127.0.0.1) when no host is passed', async () => {
+    expect(DEFAULT_WS_HOST).toBe('127.0.0.1');
+
+    const transport = new WSTransport({ port: 0 });
+    activeTransports.push(transport);
+    await transport.start();
+
+    const address = (transport as any).server?.address();
+    expect(address).toBeTruthy();
+    // Node reports the bound address — must be loopback, not 0.0.0.0 or ::.
+    expect(address.address === '127.0.0.1' || address.address === '::ffff:127.0.0.1').toBe(true);
+  });
+
+  it('honors an explicit host option when provided', async () => {
+    const transport = new WSTransport({ port: 0, host: '127.0.0.1' });
+    activeTransports.push(transport);
+    await transport.start();
+
+    const address = (transport as any).server?.address();
+    expect(address).toBeTruthy();
+    expect(address.address === '127.0.0.1' || address.address === '::ffff:127.0.0.1').toBe(true);
   });
 });

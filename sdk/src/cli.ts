@@ -3,7 +3,8 @@
  * CLI entry point for gsd-sdk.
  *
  * Usage: gsd-sdk run "<prompt>" [--project-dir <dir>] [--ws-port <port>]
- *                                [--model <model>] [--max-budget <n>]
+ *                                [--ws-host <host>] [--model <model>]
+ *                                [--max-budget <n>]
  */
 
 import { parseArgs } from 'node:util';
@@ -31,6 +32,13 @@ export interface ParsedCliArgs {
   init: string | undefined;
   projectDir: string;
   wsPort: number | undefined;
+  /**
+   * Interface to bind the WS transport to. Defaults to `127.0.0.1` (loopback)
+   * in `WSTransport` itself — `undefined` here means "use the loopback default".
+   * Pass a non-loopback value (e.g. `0.0.0.0`) only when fronting with a tunnel
+   * or reverse proxy that adds auth; the event stream itself is unauthenticated.
+   */
+  wsHost: string | undefined;
   model: string | undefined;
   maxBudget: number | undefined;
   /** Workstream name for multi-workstream projects. Routes .planning/ to .planning/workstreams/<name>/. */
@@ -51,6 +59,7 @@ function parseCliArgsQueryPermissive(argv: string[]): ParsedCliArgs {
   let projectDir = process.cwd();
   let ws: string | undefined;
   let wsPort: number | undefined;
+  let wsHost: string | undefined;
   let model: string | undefined;
   let maxBudget: number | undefined;
   let help = false;
@@ -72,6 +81,11 @@ function parseCliArgsQueryPermissive(argv: string[]): ParsedCliArgs {
     }
     if (a === '--ws-port' && argv[i + 1]) {
       wsPort = Number(argv[i + 1]);
+      i += 2;
+      continue;
+    }
+    if (a === '--ws-host' && argv[i + 1]) {
+      wsHost = argv[i + 1];
       i += 2;
       continue;
     }
@@ -123,6 +137,7 @@ function parseCliArgsQueryPermissive(argv: string[]): ParsedCliArgs {
     init: undefined,
     projectDir,
     wsPort,
+    wsHost,
     model,
     maxBudget,
     ws,
@@ -146,6 +161,7 @@ export function parseCliArgs(argv: string[]): ParsedCliArgs {
     options: {
       'project-dir': { type: 'string', default: process.cwd() },
       'ws-port': { type: 'string' },
+      'ws-host': { type: 'string' },
       ws: { type: 'string' },
       model: { type: 'string' },
       'max-budget': { type: 'string' },
@@ -171,6 +187,7 @@ export function parseCliArgs(argv: string[]): ParsedCliArgs {
     init: values.init as string | undefined,
     projectDir: values['project-dir'] as string,
     wsPort: values['ws-port'] ? Number(values['ws-port']) : undefined,
+    wsHost: values['ws-host'] as string | undefined,
     model: values.model as string | undefined,
     maxBudget: values['max-budget'] ? Number(values['max-budget']) : undefined,
     ws: values.ws as string | undefined,
@@ -201,6 +218,9 @@ Options:
   --project-dir <dir>   Project directory (default: cwd)
   --ws <name>           Route .planning/ to .planning/workstreams/<name>/
   --ws-port <port>      Enable WebSocket transport on <port>
+  --ws-host <host>      Bind WS transport to <host>. Default: 127.0.0.1 (loopback).
+                        The stream is unauthenticated; use a non-loopback host only
+                        when fronting with a tunnel/proxy that adds auth.
   --model <model>       Override LLM model
   --max-budget <n>      Max budget per step in USD
   -h, --help            Show this help
@@ -381,10 +401,10 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<void
     // Optional WebSocket transport
     let wsTransport: WSTransport | undefined;
     if (args.wsPort !== undefined) {
-      wsTransport = new WSTransport({ port: args.wsPort });
+      wsTransport = new WSTransport({ port: args.wsPort, host: args.wsHost });
       await wsTransport.start();
       gsd.addTransport(wsTransport);
-      console.log(`WebSocket transport listening on port ${args.wsPort}`);
+      console.log(`WebSocket transport listening on ${args.wsHost ?? '127.0.0.1'}:${args.wsPort}`);
     }
 
     try {
@@ -464,10 +484,10 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<void
     // Optional WebSocket transport
     let wsTransport: WSTransport | undefined;
     if (args.wsPort !== undefined) {
-      wsTransport = new WSTransport({ port: args.wsPort });
+      wsTransport = new WSTransport({ port: args.wsPort, host: args.wsHost });
       await wsTransport.start();
       gsd.addTransport(wsTransport);
-      console.log(`WebSocket transport listening on port ${args.wsPort}`);
+      console.log(`WebSocket transport listening on ${args.wsHost ?? '127.0.0.1'}:${args.wsPort}`);
     }
 
     try {
@@ -553,10 +573,10 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<void
   // Optional WebSocket transport
   let wsTransport: WSTransport | undefined;
   if (args.wsPort !== undefined) {
-    wsTransport = new WSTransport({ port: args.wsPort });
+    wsTransport = new WSTransport({ port: args.wsPort, host: args.wsHost });
     await wsTransport.start();
     gsd.addTransport(wsTransport);
-    console.log(`WebSocket transport listening on port ${args.wsPort}`);
+    console.log(`WebSocket transport listening on ${args.wsHost ?? '127.0.0.1'}:${args.wsPort}`);
   }
 
   try {

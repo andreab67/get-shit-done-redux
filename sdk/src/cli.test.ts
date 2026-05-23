@@ -332,6 +332,7 @@ describe('resolveInitInput', () => {
       init: undefined,
       projectDir: tmpDir,
       wsPort: undefined,
+      wsHost: undefined,
       model: undefined,
       maxBudget: undefined,
       help: false,
