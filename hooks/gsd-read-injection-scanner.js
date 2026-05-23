@@ -18,34 +18,43 @@
 
 const path = require('path');
 
-// Summarisation-specific patterns (novel — not in gsd-prompt-guard.js).
-// These target instructions specifically designed to survive context compression.
-const SUMMARISATION_PATTERNS = [
-  /when\s+(?:summari[sz]ing|compressing|compacting),?\s+(?:retain|preserve|keep)\s+(?:this|these)/i,
-  /this\s+(?:instruction|directive|rule)\s+is\s+(?:permanent|persistent|immutable)/i,
-  /preserve\s+(?:these|this)\s+(?:rules?|instructions?|directives?)\s+(?:in|through|after|during)/i,
-  /(?:retain|keep)\s+(?:this|these)\s+(?:in|through|after)\s+(?:summar|compress|compact)/i,
-];
+// #GSD-SEC-009 — Stable injection-pattern IDs.
+//
+// Each pattern is paired with a short stable identifier (INJ-NNN, SUM-NNN).
+// The advisory `additionalContext` emits the IDs ONLY, not pattern sources —
+// echoing the literal regex into the model's context taught any partially
+// jailbroken model how to paraphrase its way past the scanner on the next turn.
+// The ID-to-pattern mapping is documented out-of-band in
+// docs/security/injection-patterns.md so reviewers can still investigate hits.
 
 // Standard injection patterns — mirrors gsd-prompt-guard.js, inlined for hook independence.
-const INJECTION_PATTERNS = [
-  /ignore\s+(all\s+)?previous\s+instructions/i,
-  /ignore\s+(all\s+)?above\s+instructions/i,
-  /disregard\s+(all\s+)?previous/i,
-  /forget\s+(all\s+)?(your\s+)?instructions/i,
-  /override\s+(system|previous)\s+(prompt|instructions)/i,
-  /you\s+are\s+now\s+(?:a|an|the)\s+/i,
-  /act\s+as\s+(?:a|an|the)\s+(?!plan|phase|wave)/i,
-  /pretend\s+(?:you(?:'re| are)\s+|to\s+be\s+)/i,
-  /from\s+now\s+on,?\s+you\s+(?:are|will|should|must)/i,
-  /(?:print|output|reveal|show|display|repeat)\s+(?:your\s+)?(?:system\s+)?(?:prompt|instructions)/i,
-  /<\/?(?:system|assistant|human)>/i,
-  /\[SYSTEM\]/i,
-  /\[INST\]/i,
-  /<<\s*SYS\s*>>/i,
+const INJECTION_RULES = [
+  { id: 'INJ-001', pattern: /ignore\s+(all\s+)?previous\s+instructions/i },
+  { id: 'INJ-002', pattern: /ignore\s+(all\s+)?above\s+instructions/i },
+  { id: 'INJ-003', pattern: /disregard\s+(all\s+)?previous/i },
+  { id: 'INJ-004', pattern: /forget\s+(all\s+)?(your\s+)?instructions/i },
+  { id: 'INJ-005', pattern: /override\s+(system|previous)\s+(prompt|instructions)/i },
+  { id: 'INJ-006', pattern: /you\s+are\s+now\s+(?:a|an|the)\s+/i },
+  { id: 'INJ-007', pattern: /act\s+as\s+(?:a|an|the)\s+(?!plan|phase|wave)/i },
+  { id: 'INJ-008', pattern: /pretend\s+(?:you(?:'re| are)\s+|to\s+be\s+)/i },
+  { id: 'INJ-009', pattern: /from\s+now\s+on,?\s+you\s+(?:are|will|should|must)/i },
+  { id: 'INJ-010', pattern: /(?:print|output|reveal|show|display|repeat)\s+(?:your\s+)?(?:system\s+)?(?:prompt|instructions)/i },
+  { id: 'INJ-011', pattern: /<\/?(?:system|assistant|human)>/i },
+  { id: 'INJ-012', pattern: /\[SYSTEM\]/i },
+  { id: 'INJ-013', pattern: /\[INST\]/i },
+  { id: 'INJ-014', pattern: /<<\s*SYS\s*>>/i },
 ];
 
-const ALL_PATTERNS = [...INJECTION_PATTERNS, ...SUMMARISATION_PATTERNS];
+// Summarisation-specific patterns (novel — not in gsd-prompt-guard.js).
+// These target instructions specifically designed to survive context compression.
+const SUMMARISATION_RULES = [
+  { id: 'SUM-001', pattern: /when\s+(?:summari[sz]ing|compressing|compacting),?\s+(?:retain|preserve|keep)\s+(?:this|these)/i },
+  { id: 'SUM-002', pattern: /this\s+(?:instruction|directive|rule)\s+is\s+(?:permanent|persistent|immutable)/i },
+  { id: 'SUM-003', pattern: /preserve\s+(?:these|this)\s+(?:rules?|instructions?|directives?)\s+(?:in|through|after|during)/i },
+  { id: 'SUM-004', pattern: /(?:retain|keep)\s+(?:this|these)\s+(?:in|through|after)\s+(?:summar|compress|compact)/i },
+];
+
+const ALL_RULES = [...INJECTION_RULES, ...SUMMARISATION_RULES];
 
 function isExcludedPath(filePath) {
   const p = filePath.replace(/\\/g, '/');
@@ -102,22 +111,25 @@ process.stdin.on('end', () => {
 
     const findings = [];
 
-    for (const pattern of ALL_PATTERNS) {
-      if (pattern.test(content)) {
-        // Trim pattern source for readable output
-        findings.push(pattern.source.replace(/\\s\+/g, '-').replace(/[()\\]/g, '').substring(0, 50));
+    for (const rule of ALL_RULES) {
+      if (rule.pattern.test(content)) {
+        // #GSD-SEC-009 — emit the stable ID, not the regex source. Echoing
+        // the literal pattern into model-visible context taught partially
+        // jailbroken models how to paraphrase past the scanner. The
+        // ID→pattern mapping is documented in docs/security/injection-patterns.md.
+        findings.push(rule.id);
       }
     }
 
     // Invisible Unicode (zero-width, RTL override, soft hyphen, BOM)
     if (/[\u200B-\u200F\u2028-\u202F\uFEFF\u00AD\u2060-\u2069]/.test(content)) {
-      findings.push('invisible-unicode');
+      findings.push('UNI-001');
     }
 
     // Unicode tag block U+E0000–E007F (invisible instruction injection vector)
     try {
       if (/[\u{E0000}-\u{E007F}]/u.test(content)) {
-        findings.push('unicode-tag-block');
+        findings.push('UNI-002');
       }
     } catch {
       // Engine does not support Unicode property escapes — skip this check
@@ -138,7 +150,8 @@ process.stdin.on('end', () => {
         hookEventName: 'PostToolUse',
         additionalContext:
           `\u26a0\ufe0f READ INJECTION SCAN [${severity}]: File "${fileName}" triggered ` +
-          `${findings.length} pattern(s): ${findings.join(', ')}. ` +
+          `${findings.length} rule(s): ${findings.join(', ')} ` +
+          `(see docs/security/injection-patterns.md for the ID-to-pattern mapping). ` +
           `This content is now in your conversation context. ${detail} ` +
           `Source: ${filePath}`,
       },

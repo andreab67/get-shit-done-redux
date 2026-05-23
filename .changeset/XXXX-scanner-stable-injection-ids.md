@@ -1,0 +1,5 @@
+---
+type: Fixed
+pr: XXXX
+---
+**`gsd-read-injection-scanner.js` advisory text now emits stable IDs (`INJ-001` … `INJ-014`, `SUM-001` … `SUM-004`, `UNI-001` / `UNI-002`) instead of truncated copies of the matching regex source** — eliminating a small but real information-disclosure vector. Previously, when a Read returned content that matched an injection pattern, the hook injected the lightly-mangled pattern source into `additionalContext` so the model would see something like `ignore-all--previous-instructions`. A partially-jailbroken model could read those tokens and paraphrase its next injection attempt to avoid the same pattern — turning the scanner into a one-shot teacher for evasion. The runtime advisory now references stable IDs only and points reviewers at `docs/security/injection-patterns.md` (new) for the ID-to-pattern catalog. Adds a regression test (`tests/read-injection-scanner.test.cjs::SCAN-06a`) that fails if raw regex metasyntax (`\s+`, `(?:` …) ever reappears in the advisory text. Closes #XXXX.
