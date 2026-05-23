@@ -1,0 +1,5 @@
+---
+type: Fixed
+pr: XXXX
+---
+**`agents/gsd-pattern-mapper.md` description now matches its tool grant** — previously the description advertised "Read-only codebase analysis" while the `tools:` line granted `Write` and `Bash`. The agent legitimately needs both (it writes a single PATTERNS.md and uses Bash for grep alternatives), but the bare "Read-only" phrasing read as a whole-agent guarantee and undermined the least-privilege contract that the orchestrator and downstream models use when deciding whether to invoke an agent without review. The description now explicitly bounds the write surface ("Reads source code only ... writes a single PATTERNS.md output file"). A new `scripts/lint-agent-tools-vs-description.cjs` (wired into `npm run lint:agent-tools`) enforces the pattern across all of `agents/*.md`: when `tools:` includes `Write|Edit|Bash|NotebookEdit` and the description claims "read-only", the description must include an explicit qualifier (e.g. "writes a single FOO.md", "no mutations to source", "reads source code only"). Closes #XXXX.

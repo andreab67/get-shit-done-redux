@@ -1,6 +1,6 @@
 ---
 name: gsd-pattern-mapper
-description: Analyzes codebase for existing patterns and produces PATTERNS.md mapping new files to closest analogs. Read-only codebase analysis spawned by /gsd:plan-phase orchestrator before planning.
+description: Analyzes codebase for existing patterns and produces PATTERNS.md mapping new files to closest analogs. Reads source code only (no mutations to source) and writes a single PATTERNS.md output file. Spawned by /gsd:plan-phase orchestrator before planning.
 tools: Read, Bash, Glob, Grep, Write
 color: magenta
 # hooks:
